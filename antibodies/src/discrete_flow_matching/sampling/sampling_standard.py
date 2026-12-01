@@ -93,7 +93,7 @@ def sample_with_posterior(cond_model, tokenizer, c_uncond, num_classes,
                           batch_size=4, length=10,
                           temp=1.0, offset=0.0,
                           return_trajectory=True,
-                          use_ancestral_sampling_probs=False,
+                          use_ancestral_sampling_probs=True,
                           uncond_model=None):
     """
     Unconditional sampling while tracking the class posterior p(k | x_t) for all K classes.
@@ -168,10 +168,10 @@ def sample_with_posterior(cond_model, tokenizer, c_uncond, num_classes,
         x_next_rep_k = x_next.unsqueeze(0).repeat(num_classes, 1, 1).view(num_classes * batch_size, length)
 
         distr_k   = compute_transition_distr(x_pred_k,   x_rep_k, kappa_t, kappa_t_next, vocab_size, diffusion_type,
-                                             is_not_special=is_not_special_rep, is_masked=is_masked_rep,
+                                             is_not_special=is_not_special_rep, is_masked=is_masked_rep, special_token_ids=special_token_ids,
                                              use_ancestral_sampling_probs=use_ancestral_sampling_probs)
         distr_unc = compute_transition_distr(x_pred_unc, x,       kappa_t, kappa_t_next, vocab_size, diffusion_type,
-                                             is_not_special=is_not_special, is_masked=is_masked,
+                                             is_not_special=is_not_special, is_masked=is_masked, special_token_ids=special_token_ids,
                                              use_ancestral_sampling_probs=use_ancestral_sampling_probs)
 
         log_p_classes = gather_token_transition_logprobs(distr_k,   x_next_rep_k).sum(dim=1).view(num_classes, batch_size)  # [K, B]

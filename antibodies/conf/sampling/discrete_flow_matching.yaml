@@ -7,6 +7,8 @@ to_evaluate_checkpoints: [20] # final checkpoint of both released runs (200k ste
 num_steps: 100
 batch_size: 32                # sequences run through the model in one forward pass
 use_ancestral_sampling: false
+use_ancestral_sampling_transition_likelihoods: true   # uniform only: score posterior updates with the exact ancestral
+                                                      # transition likelihoods instead of the ODE ones, independently of the sampler
 
 # Class-conditional CFG sweep (scripts/sample_sequences.py)
 n_per_class: 32               # sequences generated per (class, guid_scale, num_steps) combo

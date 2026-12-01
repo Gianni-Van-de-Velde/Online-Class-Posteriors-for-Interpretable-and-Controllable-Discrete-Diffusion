@@ -136,6 +136,7 @@ def run_posterior_diagnostic(cfg: DictConfig):
     polynomial_power        = cfg_dict["trainer"]["train"]["polynomial_power"]
     max_length              = cfg_dict["trainer"]["train"]["max_length"]
     use_ancestral_sampling  = cfg_dict["sampling"]["use_ancestral_sampling"]
+    use_ancestral_sampling_probs = cfg_dict["sampling"]["use_ancestral_sampling_transition_likelihoods"]
     num_steps  = cfg_dict["sampling"]["num_steps"]
     batch_size = cfg_dict["sampling"]["batch_size"]
     vocab_size = cfg_dict["tokenizer"]["vocab_size"]
@@ -171,6 +172,7 @@ def run_posterior_diagnostic(cfg: DictConfig):
     print(f"\nUnconditional posterior-tracking diagnostic "
           f"({num_classes}+1 = {num_classes + 1} forward passes/step)")
     print(f"  posterior_num_samples={num_samples}  num_steps={num_steps}  batch_size={batch_size}")
+    print(f"  Using {'exact ancestral' if use_ancestral_sampling_probs else 'DFM-ODE'} transitions for posterior scoring.")
     if uncond_run_name is not None:
         print(f"  Using separately-trained unconditional model '{uncond_run_name}' for generation.")
 
@@ -183,7 +185,9 @@ def run_posterior_diagnostic(cfg: DictConfig):
             uncond_model = load_checkpoint(uncond_run_name, checkpoint_number, model_config, device)
 
         out_dir = (f"logs/Figures/{run_name}/posterior_unconditional/ckpt_{checkpoint_number}/"
-                   f"n_{num_samples}_steps_{num_steps}_sched_{scheduler_type}")
+                   f"n_{num_samples}_steps_{num_steps}_sched_{scheduler_type}"
+                   f"{'_anc_trans_probs' if use_ancestral_sampling_probs else '_ode_trans_probs'}"
+                   f"{'_denoise_ancestral' if use_ancestral_sampling else ''}")
         os.makedirs(out_dir, exist_ok=True)
 
         # Reseed once (not per batch) so x_in is drawn consistently -- same convention as
@@ -205,6 +209,7 @@ def run_posterior_diagnostic(cfg: DictConfig):
                 x_in=x_in_shared[start:end].clone(),
                 diffusion_type=diffusion_type, scheduler_type=scheduler_type, polynomial_power=polynomial_power,
                 use_ancestral_sampling=use_ancestral_sampling,
+                use_ancestral_sampling_probs=use_ancestral_sampling_probs,
                 num_steps=num_steps, vocab_size=vocab_size,
                 batch_size=end - start, length=max_length,
                 return_trajectory=True,

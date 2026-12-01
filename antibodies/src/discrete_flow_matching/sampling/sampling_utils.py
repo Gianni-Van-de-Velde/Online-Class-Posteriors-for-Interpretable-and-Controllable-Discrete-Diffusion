@@ -40,26 +40,40 @@ def mix_scores(logits_cond, logits_uncond, guid_scale=1):
     return torch.softmax(logits, dim=-1)
 
 
-def uniform_ancestral_distr(x_pred, x_one_hot, kappa_t, kappa_t_next, vocab_size):
-    """MD4 ancestral (CTMC) kernel q(x_next | x_t, x_pred) for uniform noise, [B, L, V]."""
-    prob_curr = (x_one_hot * x_pred).sum(-1, keepdim=True)
-    w_stay    = kappa_t * prob_curr + kappa_t * (1 - kappa_t_next) / (vocab_size * kappa_t_next)
-    w_mu      = (kappa_t_next - kappa_t) / vocab_size
-    w_uniform = (kappa_t_next - kappa_t) * (1 - kappa_t_next) / (vocab_size**2 * kappa_t_next)
-    Z         = kappa_t * prob_curr + (1 - kappa_t) / vocab_size
-    return (w_stay * x_one_hot + w_mu * x_pred + w_uniform) / Z
+def uniform_ancestral_distr(x_pred, x, kappa_t, kappa_t_next, special_token_ids):
+    """
+    Exact ancestral kernel for uniform noise, E_{x1 ~ x_pred}[q(x_next | x_t, x1)], [B, L, V].
+    The noise only draws the K non-special tokens, so x_pred is renormalised over them and the
+    special columns get no mass. The normaliser of the Bayes reversal depends on x1 only through
+    [x1 == x_t], hence the three cases below.
+    """
+    allowed = torch.ones(x_pred.size(-1), device=x_pred.device, dtype=x_pred.dtype)
+    allowed[special_token_ids] = 0
+    K = allowed.sum()
+    x_pred = x_pred * allowed
+    x_pred = x_pred / x_pred.sum(-1, keepdim=True)
+    x_one_hot = to_one_hot(x, x_pred.size(-1)).to(x_pred.dtype)
+    p_xx  = (x_one_hot * x_pred).sum(-1, keepdim=True)
+    r     = 1 - kappa_t / kappa_t_next                        # prob. the forward step re-noises
+    u, un = (1 - kappa_t) / K, (1 - kappa_t_next) / K
+    off = (r / K) * (x_pred * (kappa_t_next + un) / u         # x1 = x_next
+                     + p_xx * un / (kappa_t + u)              # x1 = x_t
+                     + (1 - x_pred - p_xx) * un / u)          # any other x1
+    off = off * (1 - x_one_hot) * allowed
+    return off + x_one_hot * (1 - off.sum(-1, keepdim=True)).clamp_min(0)   # float32 round-off
 
 
 def compute_transition_distr(x_pred, x, kappa_t, kappa_t_next, vocab_size, diffusion_type,
-                             is_not_special=None, is_masked=None,
+                             is_not_special=None, is_masked=None, special_token_ids=None,
                              use_ancestral_sampling_probs=False):
     """
     Transition distribution q(x_next | x_t, x_pred), [B, L, V], used to score sampled steps.
-    DFM-ODE kernel by default; the MD4 ancestral kernel if use_ancestral_sampling_probs (uniform only).
+    DFM-ODE kernel by default; the exact ancestral kernel if use_ancestral_sampling_probs (uniform
+    only, needs special_token_ids).
     """
     x_one_hot = to_one_hot(x, vocab_size)
     if diffusion_type == 'uniform' and use_ancestral_sampling_probs:
-        distr = uniform_ancestral_distr(x_pred, x_one_hot, kappa_t, kappa_t_next, vocab_size)
+        distr = uniform_ancestral_distr(x_pred, x, kappa_t, kappa_t_next, special_token_ids)
     else:
         coef = (kappa_t_next - kappa_t) / (1.0 - kappa_t).clamp_min(1e-8)
         distr = x_one_hot + coef * (x_pred - x_one_hot)
@@ -97,7 +111,7 @@ def denoising_step(x_pred, x, t, t_next, is_not_special, is_masked, special_toke
                    use_ancestral_sampling=False):
     """
     One sampling step t -> t_next given the denoiser prediction x_pred [B, L, V].
-    DFM-ODE (Euler) step by default, or the MD4 ancestral step for uniform noise.
+    DFM-ODE (Euler) step by default, or the exact ancestral step for uniform noise.
 
     <pad>/<bos>/<eos> are zeroed out of the sampling distribution so they can never be drawn
     (<mask> stays drawable under masking), and positions that may not change are carried over
@@ -115,7 +129,7 @@ def denoising_step(x_pred, x, t, t_next, is_not_special, is_masked, special_toke
     x_one_hot = to_one_hot(x, vocab_size)
 
     if use_ancestral_sampling and diffusion_type == 'uniform':
-        x_next_distr = uniform_ancestral_distr(x_pred, x_one_hot, kappa_t, kappa_t_next, vocab_size)
+        x_next_distr = uniform_ancestral_distr(x_pred, x, kappa_t, kappa_t_next, special_token_ids)
     else:
         coef_t = kappa_t_dot / (1.0 - kappa_t)
         u_t = coef_t * (x_pred - x_one_hot)

@@ -25,7 +25,7 @@ runs get a '_priorinit' folder suffix so the two modes never collide on disk.
 
 Writes, per checkpoint, one folder per setting:
   logs/Figures/{run_name}/not_gate[_{tag}]/ckpt_{k}/
-    not_{class}_temp_{T:.4f}_initgs_{IGS:.4f}_offset_{OFF:.4f}_gsmax_{GSMAX:.4f}
+    not_{class}_temp_{T:.4f}_initgs_{IGS:.4f}_offset_{OFF:.4f}_gsmax_{GSMAX:.4f}_sampler_{ancestral|ode}
     _steps_{steps}_sched_{sched}_n_{N}[_priorinit]/
       samples.csv      sample_number, sequence, predicted_class, is_violation
       post_probs.pt    [T, N] unnormalised p_c(x_t) trajectory
@@ -108,6 +108,7 @@ def build_sweep(method, cfg, num_classes, class_priors, scheduler_type):
     not_class = cfg["not_class"]
     gsmax = cfg["not_guid_scale_max"]
     prior_init = bool(cfg.get("not_use_prior_weighted_init", False))
+    sampler_type = "ancestral" if cfg["use_ancestral_sampling_transition_likelihoods"] else "ode"
     sweep = []
     for temp in cfg["not_temps"]:
         for igs in cfg["not_initial_guid_scales"]:
@@ -120,7 +121,7 @@ def build_sweep(method, cfg, num_classes, class_priors, scheduler_type):
                 # '_priorinit' only when the flag is on: the same (temp, igs, offset) means a
                 # different start value in the two modes, so they must not collide on disk.
                 fname = (f"not_{not_class}_temp_{temp:.4f}_initgs_{igs:.4f}_offset_{offset:.4f}"
-                          f"_gsmax_{gsmax:.4f}{tail}"
+                          f"_gsmax_{gsmax:.4f}_sampler_{sampler_type}{tail}"
                           f"{'_priorinit' if prior_init else ''}")
                 sweep.append((fname, not_class, dict(
                     guid_scale_max=gsmax, initial_guid_scale=igs,
@@ -144,6 +145,7 @@ def main(cfg: DictConfig):
     polynomial_power        = cfg_dict["trainer"]["train"]["polynomial_power"]
     max_length              = cfg_dict["trainer"]["train"]["max_length"]
     use_ancestral_sampling  = cfg_dict["sampling"]["use_ancestral_sampling"]
+    use_ancestral_sampling_probs = cfg_dict["sampling"]["use_ancestral_sampling_transition_likelihoods"]
     num_steps  = cfg_dict["sampling"]["num_steps"]
     vocab_size = cfg_dict["tokenizer"]["vocab_size"]
 
@@ -252,6 +254,7 @@ def main(cfg: DictConfig):
                 if method == "dynamic":
                     final_x_c, _, post_probs_c, guid_scales_c = sample_NOT(
                         cond_model, tokenizer, c[start:end], c_uncond[start:end],
+                        use_ancestral_sampling_probs=use_ancestral_sampling_probs,
                         return_trajectory=True, **shared, **extra)
                     post_probs_chunks.append(post_probs_c)
                     guid_scales_chunks.append(guid_scales_c)

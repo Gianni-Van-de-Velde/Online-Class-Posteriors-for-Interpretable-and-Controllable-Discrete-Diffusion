@@ -101,11 +101,12 @@ def run_classifier_accuracy(cfg: DictConfig):
     class_names      = DATASET_CLASS_NAMES.get(dataset_name, None)
     batch_size       = cfg_dict["sampling"]["batch_size"]
     use_ancestral_transition_probs = cfg_dict["sampling"]["use_ancestral_sampling_transition_likelihoods"]
+    use_ancestral_sampling         = cfg_dict["sampling"]["use_ancestral_sampling"]
     normalize_by_unmask_count      = cfg_dict["sampling"]["normalize_by_unmask_count"]
 
     kernel_suffix = '_anc_trans_probs' if use_ancestral_transition_probs else '_ode_trans_probs'
     norm_suffix   = '_normbymask' if normalize_by_unmask_count else ''
-    file_suffix   = kernel_suffix + norm_suffix
+    file_suffix   = kernel_suffix + norm_suffix + ('_denoise_ancestral' if use_ancestral_sampling else '')
 
     if diffusion_type == 'masking':
         cfg_dict["model"]["vocab_size"] += 1
@@ -181,7 +182,7 @@ def run_classifier_accuracy(cfg: DictConfig):
         print(f"Running sampler_with_posterior over {num_batches} batches of up to {batch_size} "
               f"({num_classes + 1} forward passes/step — this is slow) ...")
         if use_ancestral_transition_probs:
-            print('  Using ancestral (MD4 CTMC) transitions for posterior scoring.')
+            print('  Using exact ancestral transitions for posterior scoring.')
         else:
             print('  Using DFM-ODE transitions for posterior scoring.')
         if normalize_by_unmask_count:
@@ -224,6 +225,7 @@ def run_classifier_accuracy(cfg: DictConfig):
                 diffusion_type=diffusion_type,
                 scheduler_type=scheduler_type,
                 polynomial_power=polynomial_power,
+                use_ancestral_sampling=use_ancestral_sampling,
                 num_steps=num_steps,
                 vocab_size=vocab_size,
                 batch_size=this_batch_size,

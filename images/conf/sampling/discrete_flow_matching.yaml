@@ -12,8 +12,8 @@ num_samples: 4096             # posterior_classifier_agreement.py
 num_batches: 32
 batch_size: 16                # samples generated in parallel (all sampling scripts)
 use_ancestral_sampling: false
-use_ancestral_sampling_transition_likelihoods: false  # score posterior updates with the ancestral (CTMC) transition
-                                                      # likelihoods instead of the ODE ones, independently of the sampler
+use_ancestral_sampling_transition_likelihoods: true   # uniform only: score posterior updates with the exact ancestral
+                                                      # transition likelihoods instead of the ODE ones, independently of the sampler
 normalize_by_unmask_count: false   # masking only: divide each posterior update by the number of pixels unmasked
                                    # in that step (posterior_classifier_agreement.py)
 

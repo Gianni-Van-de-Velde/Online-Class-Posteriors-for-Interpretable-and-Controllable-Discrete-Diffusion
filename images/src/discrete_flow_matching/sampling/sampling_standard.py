@@ -66,7 +66,7 @@ def sampler_with_posterior(cond_model, c, c_uncond, num_classes,
                            num_steps=100, vocab_size=256,
                            batch_size=4, C=3, H=32, W=32, temp=0.1, offset=0.0,
                            uncond_model=None,
-                           use_ancestral_sampling_probs=False,
+                           use_ancestral_sampling_probs=True,
                            normalize_by_unmask_count=False):
     """
     CFG sampling (as in `sample`) while tracking the class posterior p(k | x_t) for all K classes.
@@ -76,7 +76,7 @@ def sampler_with_posterior(cond_model, c, c_uncond, num_classes,
 
         log_post_k += temp * (log q(x_next | x_t, k) - log q(x_next | x_t, uncond)) + offset
 
-    The scoring kernel is the DFM-ODE kernel, or the MD4 ancestral kernel if
+    The scoring kernel is the DFM-ODE kernel, or the exact ancestral kernel if
     use_ancestral_sampling_probs (independent of use_ancestral_sampling, which only sets the
     generative step). cond_model runs every class-conditioned forward pass and uncond_model
     (default: cond_model) every c_uncond-conditioned one, for CFG and for the posterior alike.

@@ -64,6 +64,7 @@ from discrete_flow_matching.metrics import (
 DYNAMIC_RE = re.compile(
     r"^not_(?P<not_class>\d+)_temp_(?P<temp>[0-9.]+)_initgs_(?P<initial_guid_scale>[0-9.]+)"
     r"_offset_(?P<offset>-?[0-9.]+)_gsmax_(?P<guid_scale_max>[0-9.]+)"
+    r"(?:_sampler_(?P<sampler_type>ancestral|ode))?"     # kernel scoring the posterior; absent = ode
     r"_steps_(?P<num_steps>\d+)_sched_(?P<scheduler_type>\w+)_n_(?P<n_samples>\d+)"
     r"(?P<priorinit>_priorinit)?$"
 )
@@ -75,7 +76,7 @@ STATIC_RE = re.compile(r"^static_(\d+)_gs_(-?[0-9.]+)_steps_(\d+)_sched_(\w+)_n_
 DEDUP_KEYS = {
     "not_gate_results.csv": ["run_name", "checkpoint", "not_class", "temp", "initial_guid_scale",
                               "offset", "guid_scale_max", "num_steps", "scheduler_type",
-                              "use_prior_weighted_init"],
+                              "use_prior_weighted_init", "sampler_type"],
     "not_gate_baseline_results.csv": ["run_name", "checkpoint", "method", "not_class",
                                        "guid_scale", "num_steps", "scheduler_type"],
 }
@@ -97,6 +98,7 @@ def parse_folder(name):
             "scheduler_type":     g["scheduler_type"],
             "n_samples":          int(g["n_samples"]),
             "use_prior_weighted_init": g["priorinit"] is not None,
+            "sampler_type":       g["sampler_type"] or "ode",
         }
     m = UNCOND_RE.match(name)
     if m:
@@ -204,7 +206,7 @@ def assemble_row(config, not_class, scores, iglm_mean, iglm_std, run_name, check
     if config["method"] == "dynamic":
         settings = {k: config[k] for k in (
             "not_class", "temp", "initial_guid_scale", "offset", "guid_scale_max",
-            "num_steps", "scheduler_type", "use_prior_weighted_init")}
+            "num_steps", "scheduler_type", "use_prior_weighted_init", "sampler_type")}
         return {**settings, **scores, **tail}
     return {"not_class": not_class, **scores,
             "method": config["method"], "guid_scale": config["guid_scale"],
@@ -309,6 +311,9 @@ def main():
     existing_keys = set()
     if not args.force and os.path.exists(csv_path):
         existing_df = pd.read_csv(csv_path)
+        if "sampler_type" in dedup_keys:   # rows from before it was recorded were all ODE-scored
+            existing_df["sampler_type"] = existing_df.get("sampler_type", "ode")
+            existing_df["sampler_type"] = existing_df["sampler_type"].fillna("ode")
         existing_keys = set(existing_df[dedup_keys].itertuples(index=False, name=None))
         print(f"Found {len(existing_keys)} settings already in {csv_path} -- these will be skipped (use --force to recompute).")
 

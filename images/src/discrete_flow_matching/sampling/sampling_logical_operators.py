@@ -26,7 +26,7 @@ def sample_NOT(cond_model, c, c_uncond,
                batch_size=4, C=3, H=32, W=32,
                temp=1.0,
                return_trajectory=True,
-               use_ancestral_sampling_probs=False,
+               use_ancestral_sampling_probs=True,
                uncond_model=None):
     """
     Compositional NOT: the unconditional process steered away from class c,
@@ -180,7 +180,7 @@ def sample_OR(model, c1, c2, c_uncond,
               batch_size=4, C=3, H=32, W=32,
               temp=1.0,
               return_trajectory=True,
-              use_ancestral_sampling_probs=False,
+              use_ancestral_sampling_probs=True,
               posterior_type='softmax'):
     """
     Compositional OR of classes c1 and c2: denoise with the posterior-weighted mixture

@@ -5,7 +5,7 @@
 #
 #   bash run/posterior.sh
 #
-# Results and figures: logs/Figures/<run>/posterior_unconditional/ckpt_<k>/n_<N>_steps_<s>_sched_linear/
+# Results and figures: logs/Figures/<run>/posterior_unconditional/ckpt_<k>/n_<N>_steps_<s>_sched_linear_<anc|ode>_trans_probs/
 set -euo pipefail
 
 # Edit this one line to switch models. Both released runs were trained for 200k steps, so both

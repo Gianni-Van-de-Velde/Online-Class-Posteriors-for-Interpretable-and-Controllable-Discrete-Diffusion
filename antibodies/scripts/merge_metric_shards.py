@@ -22,7 +22,7 @@ import pandas as pd
 DEDUP_KEYS = {
     "not_gate_results.csv": ["run_name", "checkpoint", "not_class", "temp", "initial_guid_scale",
                               "offset", "guid_scale_max", "num_steps", "scheduler_type",
-                              "use_prior_weighted_init"],
+                              "use_prior_weighted_init", "sampler_type"],
     "not_gate_baseline_results.csv": ["run_name", "checkpoint", "method", "not_class",
                                        "guid_scale", "num_steps", "scheduler_type"],
 }

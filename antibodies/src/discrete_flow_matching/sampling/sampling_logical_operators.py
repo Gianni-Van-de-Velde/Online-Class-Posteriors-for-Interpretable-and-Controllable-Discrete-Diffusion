@@ -65,7 +65,7 @@ def sample_NOT(cond_model, tokenizer, c, c_uncond,
                temp=1.0,
                offset=0.0,
                return_trajectory=True,
-               use_ancestral_sampling_probs=False,
+               use_ancestral_sampling_probs=True,
                uncond_model=None):
     """
     Compositional NOT: the unconditional process steered away from class c,
@@ -170,10 +170,10 @@ def sample_NOT(cond_model, tokenizer, c, c_uncond,
         )
 
         distr_c   = compute_transition_distr(x_pred_c,   x, kappa_t, kappa_t_next, vocab_size, diffusion_type,
-                                             is_not_special=is_not_special, is_masked=is_masked,
+                                             is_not_special=is_not_special, is_masked=is_masked, special_token_ids=special_token_ids,
                                              use_ancestral_sampling_probs=use_ancestral_sampling_probs)
         distr_unc = compute_transition_distr(x_pred_unc, x, kappa_t, kappa_t_next, vocab_size, diffusion_type,
-                                             is_not_special=is_not_special, is_masked=is_masked,
+                                             is_not_special=is_not_special, is_masked=is_masked, special_token_ids=special_token_ids,
                                              use_ancestral_sampling_probs=use_ancestral_sampling_probs)
 
         log_p_c   = gather_token_transition_logprobs(distr_c,   x_next).sum(dim=1)
